@@ -1,4 +1,7 @@
-from PySide6.QtCore import QEasingCurve, QPointF, QRect, QRectF, Qt, QVariantAnimation
+import math
+import time
+
+from PySide6.QtCore import QEasingCurve, QPointF, QRect, QRectF, Qt, QTimer, QVariantAnimation
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
@@ -8,6 +11,7 @@ MARGEM = 28
 SETA = 9
 RAIO = 14
 BOTAO = 28
+FOLGA = 220
 
 
 def para_qt(x, y):
@@ -36,6 +40,19 @@ class Popup(QWidget):
         self.anim = QVariantAnimation(self)
         self.anim.valueChanged.connect(self.atualizar)
         self.anim.finished.connect(self.terminou)
+        self.carregando = False
+        self.passagem = 1.0
+        self.inicio = 0.0
+        self.morfo = QVariantAnimation(self)
+        self.morfo.setStartValue(0.0)
+        self.morfo.setEndValue(1.0)
+        self.morfo.setDuration(300)
+        self.morfo.setEasingCurve(QEasingCurve.OutCubic)
+        self.morfo.valueChanged.connect(self.interpolar)
+        self.relogio = QTimer(self)
+        self.relogio.setTimerType(Qt.PreciseTimer)
+        self.relogio.setInterval(16)
+        self.relogio.timeout.connect(self.update)
 
     def mostrar(self, texto, posicao, idioma=None):
         self.idioma = idioma if voz.disponivel(idioma) else None
@@ -43,27 +60,77 @@ class Popup(QWidget):
         self.unsetCursor()
         centro, topo, base = posicao
         ja_aberto = self.isVisible() and self.alvo == 1.0
+        carregando = texto == "…"
+        crescer = ja_aberto and self.carregando and not carregando
         ponto, area = para_qt(centro, topo)
         embaixo, _ = para_qt(centro, base)
         self.texto = texto
         caixa = QFontMetrics(self.fonte).boundingRect(QRect(0, 0, 340, 2000), Qt.TextWordWrap, texto)
         largura = max(caixa.width() + 40, 60) + (BOTAO + 4 if self.idioma else 0)
         altura = max(caixa.height() + 28, BOTAO + 16 if self.idioma else 0)
+        if carregando:
+            largura, altura = 76, 40
         x = min(max(ponto.x() - largura / 2, area.left() + 8), area.right() - largura - 8)
         self.acima = ponto.y() - altura - SETA - 2 >= area.top()
         y = ponto.y() - altura - SETA - 2 if self.acima else embaixo.y() + SETA + 2
-        self.cartao = QRectF(MARGEM, MARGEM, largura, altura)
-        ponta_x = min(max(ponto.x() - x, RAIO + SETA), largura - RAIO - SETA) + MARGEM
-        ponta_y = self.cartao.bottom() + SETA if self.acima else self.cartao.top() - SETA
-        self.ponta = QPointF(ponta_x, ponta_y)
-        self.setGeometry(round(x - MARGEM), round(y - MARGEM), round(largura + 2 * MARGEM), round(altura + 2 * MARGEM))
+        final = QRectF(x, y, largura, altura)
+        ponta_x = x + min(max(ponto.x() - x, RAIO + SETA), largura - RAIO - SETA)
+        ponta = QPointF(ponta_x, final.bottom() + SETA if self.acima else final.top() - SETA)
+
+        self.morfo.stop()
+        origem = QPointF(self.pos())
+        self.de = self.cartao.translated(origem) if crescer else final
+        self.de_ponta = self.ponta + origem if crescer else ponta
+        self.para, self.para_ponta = final, ponta
+
+        necessario = self.de.united(final).adjusted(-MARGEM, -MARGEM, MARGEM, MARGEM)
+        if carregando:
+            necessario = necessario.adjusted(-FOLGA, -FOLGA if self.acima else 0, FOLGA, 0 if self.acima else FOLGA)
+        if not crescer or not QRectF(self.geometry()).contains(necessario):
+            self.setGeometry(necessario.toAlignedRect())
+
+        self.carregando = carregando
+        if carregando:
+            self.inicio = time.monotonic()
+            self.relogio.start()
+        if crescer:
+            self.interpolar(0.0)
+            self.morfo.start()
+            return
+        if not carregando:
+            self.relogio.stop()
+        self.interpolar(1.0)
         if ja_aberto:
-            self.update()
             return
         curva = QEasingCurve(QEasingCurve.OutBack)
         curva.setOvershoot(1.4)
         self.animar(0.0, 1.0, 160, curva)
         self.show()
+
+    def interpolar(self, t):
+        origem = QPointF(self.pos())
+        de, para = self.de, self.para
+
+        def meio(a, b):
+            return a + (b - a) * t
+
+        self.cartao = QRectF(meio(de.x(), para.x()), meio(de.y(), para.y()),
+                             meio(de.width(), para.width()), meio(de.height(), para.height())).translated(-origem)
+        self.ponta = self.de_ponta + (self.para_ponta - self.de_ponta) * t - origem
+        self.passagem = t
+        if t >= 1 and not self.carregando:
+            self.relogio.stop()
+        self.update()
+
+    def pontos(self, p):
+        fase = (time.monotonic() - self.inicio) * math.tau / 1.1
+        centro = self.cartao.center()
+        p.setPen(Qt.NoPen)
+        for i in range(3):
+            onda = ((1 + math.sin(fase - i * 0.85)) / 2) ** 2
+            p.setBrush(QColor(int(58 + 186 * onda), int(124 + 122 * onda), 255, int(120 + 135 * onda)))
+            raio = 3 + 1.4 * onda
+            p.drawEllipse(QPointF(centro.x() + (i - 1) * 13, centro.y() + 3 - 6 * onda), raio, raio)
 
     def area_do_botao(self):
         return QRectF(self.cartao.right() - BOTAO - 10, self.cartao.center().y() - BOTAO / 2, BOTAO, BOTAO)
@@ -109,6 +176,8 @@ class Popup(QWidget):
 
     def terminou(self):
         if self.alvo == 0.0:
+            self.morfo.stop()
+            self.relogio.stop()
             self.hide()
 
     def paintEvent(self, evento):
@@ -143,12 +212,22 @@ class Popup(QWidget):
         p.setPen(QPen(QColor(58, 124, 255, 170), 1))
         p.drawPath(forma)
 
-        p.setFont(self.fonte)
-        p.setPen(QColor("#f4f6ff"))
-        direita = -20 - (BOTAO + 4 if self.idioma else 0)
-        p.drawText(c.adjusted(20, 14, direita, -8), Qt.TextWordWrap, self.texto)
-        if self.idioma:
-            self.alto_falante(p)
+        p.save()
+        p.setClipPath(forma, Qt.IntersectClip)
+        opacidade = p.opacity()
+        if self.carregando or self.passagem < 0.4:
+            p.setOpacity(opacidade * (1.0 if self.carregando else 1 - self.passagem / 0.4))
+            self.pontos(p)
+        if not self.carregando:
+            p.setOpacity(opacidade * min(max((self.passagem - 0.25) / 0.75, 0.0), 1.0))
+            destino = self.para.translated(-QPointF(self.pos()))
+            direita = -20 - (BOTAO + 4 if self.idioma else 0)
+            p.setFont(self.fonte)
+            p.setPen(QColor("#f4f6ff"))
+            p.drawText(destino.adjusted(20, 14, direita, -8), Qt.TextWordWrap, self.texto)
+            if self.idioma:
+                self.alto_falante(p)
+        p.restore()
 
     def alto_falante(self, p):
         area = self.area_do_botao()
