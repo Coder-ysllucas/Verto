@@ -5,6 +5,8 @@ import threading
 import wave
 from pathlib import Path
 
+import ajustes
+
 PASTA = Path(__file__).parent / "vozes"
 MODELOS = {
     "PT": "pt_BR-jeff-medium",
@@ -57,8 +59,14 @@ def tocar(texto, idioma):
             if modelo is None:
                 return
             winsound.PlaySound(None, 0)
+            opcoes = {}
+            lentidao = ajustes.ler()["velocidade"]
+            if lentidao != 1.0:
+                from piper import SynthesisConfig
+
+                opcoes["syn_config"] = SynthesisConfig(length_scale=lentidao)
             with wave.open(str(SAIDA), "wb") as arquivo:
-                modelo.synthesize_wav(texto, arquivo)
+                modelo.synthesize_wav(texto, arquivo, **opcoes)
             winsound.PlaySound(str(SAIDA), winsound.SND_FILENAME | winsound.SND_ASYNC)
     except Exception as erro:
         print(f"Não consegui falar: {erro}")

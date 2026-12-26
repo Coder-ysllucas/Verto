@@ -6,6 +6,8 @@ NOME = "Verto"
 
 
 def comando():
+    if getattr(sys, "frozen", False):
+        return f'"{sys.executable}"'
     pythonw = Path(sys.executable).with_name("pythonw.exe")
     script = Path(__file__).with_name("verto.py")
     return f'"{pythonw}" "{script}"'

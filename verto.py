@@ -1,11 +1,9 @@
 import ctypes
 import json
-import os
 import queue
 import sys
 import threading
 import time
-from pathlib import Path
 
 import deepl
 import pyperclip
@@ -16,16 +14,18 @@ from PySide6.QtWidgets import QApplication
 from pynput import keyboard, mouse
 
 from bandeja import carregar_icone, criar_bandeja
-from historico import salvar
 from janela import Janela
 from popup import Popup
 from selecao import onde_esta
+from caminhos import DADOS
+import ajustes
+import chave
 import voz
 
 INTERVALO = 0.5
 TECLA_C = 0x43
 TECLAS_CTRL = {keyboard.Key.ctrl, keyboard.Key.ctrl_l, keyboard.Key.ctrl_r}
-IDIOMAS_ARQUIVO = Path(__file__).parent / "idiomas.json"
+IDIOMAS_ARQUIVO = DADOS / "idiomas.json"
 CODIGOS = {
     "Português": ("PT", "PT-BR", "pt-BR"),
     "Inglês": ("EN", "EN-US", "en-US"),
@@ -81,9 +81,9 @@ def traduzir(texto):
     par = bool(origem and destino)
     if origem and not destino:
         destino = "Inglês" if origem == "Português" else "Português"
-    chave = os.getenv("DEEPL_API_KEY")
-    if chave:
-        cliente = cliente or deepl.DeepLClient(chave)
+    valor = chave.ler()
+    if valor:
+        cliente = cliente or deepl.DeepLClient(valor)
         if par:
             resultado, fonte, alvo = traduzir_deepl(cliente, texto, origem, destino)
         elif destino:
@@ -108,11 +108,11 @@ def traduzir(texto):
 
 def conectar():
     global cliente
-    chave = os.getenv("DEEPL_API_KEY")
-    if not chave:
+    valor = chave.ler()
+    if not valor:
         return
     try:
-        cliente = cliente or deepl.DeepLClient(chave)
+        cliente = cliente or deepl.DeepLClient(valor)
         cliente.get_usage()
     except Exception as erro:
         print(f"Não consegui conectar ao DeepL: {erro}")
@@ -136,13 +136,17 @@ def buscar_traducao(posicao):
         resultado, idioma, fonte = traduzir(texto)
         if fonte != idioma:
             original = (texto, fonte)
-        salvar(texto, resultado)
     except Exception as erro:
         print(f"Não consegui traduzir: {erro}")
-        resultado = "Não consegui traduzir. Veja o terminal."
+        resultado = "Não consegui traduzir. Confira a internet e a chave."
     fim = time.monotonic()
     print(f"posição: {achou - inicio:.2f} s | tradução: {fim - achou:.2f} s")
     eventos.put(("traducao", (resultado, posicao, idioma, original)))
+    if ajustes.ler()["falar_auto"]:
+        if idioma == "EN":
+            voz.falar(resultado, "EN")
+        elif original and original[1] == "EN":
+            voz.falar(*original)
 
 
 def ao_apertar(tecla):
@@ -224,7 +228,7 @@ def processar_eventos(popup):
 
 
 def main():
-    load_dotenv()
+    load_dotenv(chave.ARQUIVO)
     if sys.platform == "win32":
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Lucas.Verto")
     app = QApplication(sys.argv)
@@ -233,6 +237,8 @@ def main():
     popup = Popup()
     janela = Janela(carregar_icone())
     bandeja = criar_bandeja(app, pausar, janela.abrir)
+    if not chave.ler():
+        janela.abrir()
 
     keyboard.Listener(on_press=ao_apertar, on_release=ao_soltar, daemon=True).start()
     mouse.Listener(on_click=ao_clicar, daemon=True).start()

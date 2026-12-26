@@ -5,3 +5,8 @@ historico.db
 favoritos.json
 idiomas.json
 vozes/
+config.json
+dist/
+build/
+instalador/
+*.spec
