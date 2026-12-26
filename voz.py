@@ -1,4 +1,5 @@
 import importlib.util
+import io
 import tempfile
 import threading
 import wave
@@ -36,11 +37,15 @@ def carregar(idioma):
 
 
 def preparar():
-    try:
-        with trava:
-            carregar("PT")
-    except Exception as erro:
-        print(f"Não consegui carregar a voz: {erro}")
+    for idioma in MODELOS:
+        try:
+            with trava:
+                modelo = carregar(idioma)
+                if modelo:
+                    with wave.open(io.BytesIO(), "wb") as arquivo:
+                        modelo.synthesize_wav("ok", arquivo)
+        except Exception as erro:
+            print(f"Não consegui carregar a voz {MODELOS[idioma]}: {erro}")
 
 
 def tocar(texto, idioma):
