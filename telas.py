@@ -5,8 +5,8 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QScrollArea, QVBox
 
 import chave
 
-TUTORIAL = """1. Abra <a style="color:#5b9bff" href="https://www.deepl.com/en/developers">deepl.com/en/developers</a> e clique em <b>Get a free API key</b>.<br>
-2. Crie uma conta no plano gratuito <b>Developer</b> (sem cartão). A conta do tradutor não serve.<br>
+TUTORIAL = """1. Abra <a style="color:#5b9bff" href="https://www.deepl.com/en/products/api">deepl.com/en/products/api</a> e clique em <b>Start free trial</b>.<br>
+2. Escolha o plano gratuito <b>Developer</b> (sem cartão) e crie a conta. A do tradutor não serve.<br>
 3. No painel da conta, abra <b>API keys</b> e crie uma chave.<br>
 4. Copie a chave e cole no campo abaixo."""
 
@@ -21,10 +21,43 @@ podem guardar o texto e usá-lo para treinar os modelos deles. Não traduza senh
 ajustes e a chave da DeepL, guardada sem criptografia. O último áudio falado fica num arquivo temporário.</p>"""
 
 
-class TelaSobre(QScrollArea):
-    def __init__(self):
+AJUDA = """<p><b>Como traduzir</b></p>
+<p>1. Selecione um texto em qualquer programa.<br>
+2. Segure <b>Ctrl</b> e aperte <b>C</b> duas vezes, rápido.<br>
+3. A tradução aparece em um balão perto do texto.</p>
+<p>Para fechar o balão, aperte <b>Esc</b> ou clique fora dele.</p>
+<p><b>Ouvir</b></p>
+<p>No balão, o botão de alto-falante lê a tradução. O botão com a sigla (PT, EN, ES ou FR) lê o texto original.</p>
+<p><b>Idiomas</b></p>
+<p>Escolha os idiomas na tela principal.<br>
+• Dois idiomas: traduz nos dois sentidos (precisa da chave).<br>
+• Só o da esquerda: traduz dele para o português; se ele for o português, para o inglês.<br>
+• Só o da direita: traduz para ele.<br>
+• Nenhum: inglês vira português, e português vira inglês (com chave).</p>
+<p><b>Configurações</b></p>
+<p>• <b>Velocidade da voz</b>: normal, devagar ou bem devagar.<br>
+• <b>Falar automaticamente</b>: fala o inglês assim que a tradução aparece.<br>
+• <b>Iniciar com o Windows</b>: abre o Verto quando você liga o computador.</p>
+<p><b>Bandeja do Windows</b></p>
+<p>Fechar a janela não encerra o Verto. Clique no ícone perto do relógio para abrir. Com o botão direito,
+você pode abrir, pausar o atalho ou sair.</p>
+<p><b>Se algo não funcionar</b></p>
+<p>• Nada acontece: veja se o Verto não está pausado.<br>
+• Não traduz: confira a internet e o limite da sua chave.<br>
+• Sem chave: para colocar uma, saia pela bandeja e abra o Verto de novo.<br>
+• No terminal, Ctrl+C pode interromper o que está rodando.</p>"""
+
+
+class Passos(QLabel):
+    def mousePressEvent(self, evento):
+        super().mousePressEvent(evento)
+        evento.accept()
+
+
+class TelaTexto(QScrollArea):
+    def __init__(self, conteudo):
         super().__init__()
-        texto = QLabel(SOBRE)
+        texto = QLabel(conteudo)
         texto.setWordWrap(True)
         texto.setContentsMargins(4, 0, 10, 0)
         self.setWidget(texto)
@@ -39,7 +72,7 @@ class TelaChave(QWidget):
         super().__init__(pai)
         self.pronto = pronto
 
-        passos = QLabel(TUTORIAL)
+        passos = Passos(TUTORIAL)
         passos.setWordWrap(True)
         passos.setOpenExternalLinks(True)
 

@@ -11,16 +11,18 @@ import chave
 import inicio
 from caminhos import DADOS
 from lista import Lista, bandeira
-from telas import TelaChave, TelaSobre
+from telas import AJUDA, SOBRE, TelaChave, TelaTexto
 
 ESTILO = """
 QWidget { background: transparent; color: #f4f6ff; font-family: "Bahnschrift", "Segoe UI"; font-size: 14px; }
 QFrame#cartao { background: #0b1025; border: 2px solid #232b55; border-radius: 27px; }
 QLineEdit { background: #0b1025; border: 2px solid #232b55; border-radius: 18px; padding: 0 14px; }
 QLineEdit:focus { border-color: #1565ff; }
-QScrollBar:vertical { width: 6px; }
-QScrollBar::handle:vertical { background: #2c3a7a; border-radius: 3px; min-height: 30px; }
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar:vertical { background: transparent; border: none; width: 6px; margin: 0; }
+QScrollBar::handle:vertical { background: #2c3a7a; border: none; border-radius: 3px; min-height: 30px; }
+QScrollBar::handle:vertical:hover { background: #1565ff; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { border: none; background: none; height: 0; }
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: none; }
 """
 
 
@@ -139,9 +141,13 @@ class Ajustes(QWidget):
         self.chave.toggled.connect(lambda ligado: QTimer.singleShot(260, lambda: inicio.definir(ligado)))
         self.cartao(layout, "Iniciar com o Windows").addWidget(self.chave)
 
-        self.sobre = Botao("Sobre")
-        self.sobre.setFixedSize(108, 34)
-        layout.addWidget(self.sobre, alignment=Qt.AlignRight)
+        rodape = QHBoxLayout()
+        rodape.addStretch()
+        self.ajuda, self.sobre = Botao("Ajuda"), Botao("Sobre")
+        for botao in (self.ajuda, self.sobre):
+            botao.setFixedSize(108, 34)
+            rodape.addWidget(botao)
+        layout.addLayout(rodape)
         layout.addStretch()
 
     def cartao(self, layout, titulo):
@@ -187,7 +193,9 @@ class Janela(QWidget):
         opcoes.sobre.clicked.connect(lambda: self.pagina(1))
         self.painel = QStackedWidget(self)
         self.painel.addWidget(opcoes)
-        self.painel.addWidget(TelaSobre())
+        self.painel.addWidget(TelaTexto(SOBRE))
+        self.painel.addWidget(TelaTexto(AJUDA))
+        opcoes.ajuda.clicked.connect(lambda: self.pagina(2))
         self.painel.setStyleSheet(ESTILO)
         self.painel.setGeometry(10, 44, 615, 282)
         self.painel.hide()
@@ -459,7 +467,7 @@ class Janela(QWidget):
         if self.t:
             p.translate(-1588 * (1 - self.t), 0)
             self.animado(p, "voltar", lambda p: self.linhas(p, ((-16, 0, 16, 0), (-16, 0, -3, -13), (-16, 0, -3, 13))))
-            self.texto(p, 118, 56, "Sobre" if self.painel.currentIndex() else "Configurações", 34)
+            self.texto(p, 118, 56, ("Configurações", "Sobre", "Ajuda")[self.painel.currentIndex()], 34)
         p.restore()
         self.animado(p, "min", lambda p: self.linhas(p, ((-12, 0, 12, 0),)))
         self.animado(p, "fechar", lambda p: self.linhas(p, ((-11, -11, 11, 11), (11, -11, -11, 11))))
