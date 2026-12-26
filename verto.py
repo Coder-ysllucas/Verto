@@ -1,13 +1,15 @@
-"""Verto - parte 1: detectar Ctrl+C duas vezes e mostrar o texto copiado."""
-
+import os
 import threading
 import time
 
+import deepl
 import pyperclip
+from deep_translator import MyMemoryTranslator
+from dotenv import load_dotenv
 from pynput import keyboard
 
-INTERVALO = 0.5  # segundos entre o primeiro e o segundo Ctrl+C
-TECLA_C = 0x43   # código da tecla C no Windows
+INTERVALO = 0.5
+TECLA_C = 0x43
 TECLAS_CTRL = {keyboard.Key.ctrl, keyboard.Key.ctrl_l, keyboard.Key.ctrl_r}
 
 ctrl_apertados = set()
@@ -15,10 +17,25 @@ c_apertado = False
 ultimo_ctrl_c = 0.0
 
 
-def mostrar_texto():
+def traduzir(texto):
+    chave = os.getenv("DEEPL_API_KEY")
+    if chave:
+        resultado = deepl.DeepLClient(chave).translate_text(
+            texto, source_lang="EN", target_lang="PT-BR"
+        )
+        return f"{resultado.text} (DeepL)"
+    resultado = MyMemoryTranslator(source="en-US", target="pt-BR").translate(texto)
+    return f"{resultado} (MyMemory)"
+
+
+def mostrar_traducao():
     texto = pyperclip.paste().strip()
-    if texto:
-        print(f"Copiado: {texto}")
+    if not texto:
+        return
+    try:
+        print(f"Tradução: {traduzir(texto)}")
+    except Exception as erro:
+        print(f"Não consegui traduzir: {erro}")
 
 
 def ao_apertar(tecla):
@@ -28,7 +45,6 @@ def ao_apertar(tecla):
         ctrl_apertados.add(tecla)
         return
 
-    # c_apertado evita contar a repetição de quem segura a tecla
     if getattr(tecla, "vk", None) != TECLA_C or c_apertado:
         return
     c_apertado = True
@@ -39,8 +55,7 @@ def ao_apertar(tecla):
     agora = time.monotonic()
     if agora - ultimo_ctrl_c <= INTERVALO:
         ultimo_ctrl_c = 0.0
-        # espera um instante para o Windows terminar de copiar
-        threading.Timer(0.15, mostrar_texto).start()
+        threading.Timer(0.15, mostrar_traducao).start()
     else:
         ultimo_ctrl_c = agora
 
@@ -55,6 +70,7 @@ def ao_soltar(tecla):
 
 
 def main():
+    load_dotenv()
     print("Verto ligado. Selecione um texto e aperte Ctrl+C duas vezes.")
     print("Para sair, feche este terminal.")
     with keyboard.Listener(on_press=ao_apertar, on_release=ao_soltar) as ouvinte:

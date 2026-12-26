@@ -2,7 +2,7 @@
 
 Tradutor de texto selecionado (inglês para português) para Windows.
 
-**Status:** em desenvolvimento. Por enquanto, detecta Ctrl+C duas vezes e mostra o texto copiado no terminal.
+**Status:** em desenvolvimento. Por enquanto, detecta Ctrl+C duas vezes e mostra a tradução no terminal.
 
 ## Como rodar
 

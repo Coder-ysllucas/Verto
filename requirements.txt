@@ -1,2 +1,5 @@
 pynput
 pyperclip
+deep-translator
+deepl==2.2.0
+python-dotenv
