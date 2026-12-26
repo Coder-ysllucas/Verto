@@ -1,14 +1,27 @@
 import threading
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QScrollArea, QStackedWidget,
+                               QVBoxLayout, QWidget)
 
 import chave
 
-TUTORIAL = """1. Abra <a style="color:#5b9bff" href="https://www.deepl.com/en/products/api">deepl.com/en/products/api</a> e clique em <b>Start free trial</b>.<br>
-2. Escolha o plano gratuito <b>Developer</b> (sem cartão) e crie a conta. A do tradutor não serve.<br>
-3. No painel da conta, abra <b>API keys</b> e crie uma chave.<br>
-4. Copie a chave e cole no campo abaixo."""
+PASSOS = (
+    'Abra <a style="color:#5b9bff" href="https://www.deepl.com/en/products/api">deepl.com/en/products/api</a> e clique em <b>Start free trial</b>',
+    "Escolha o plano gratuito <b>Developer</b> (sem cartão) e crie a conta",
+    "No painel da conta, abra <b>API keys</b> e crie uma chave",
+    "Copie a chave e cole no campo abaixo",
+)
+
+COMPARACAO = (
+    ("Com chave (DeepL)", "#1565ff",
+     ("Tradução mais natural", "Dois sentidos e detecta o idioma", "Aceita textos longos"),
+     ("Precisa criar uma conta", "1 milhão de caracteres, sem renovar", "O texto pode ser guardado")),
+    ("Sem chave (MyMemory)", "#1565ff",
+     ("Funciona na hora, sem cadastro", "5.000 caracteres por dia, renova"),
+     ("Só até uns 500 caracteres por vez", "Um sentido só, sem detectar idioma",
+      "Qualidade costuma ser menor", "O texto pode ser guardado")),
+)
 
 SOBRE = """<p><b>Verto</b> traduz o texto selecionado: aperte <b>Ctrl+C duas vezes</b> e a tradução aparece ao lado,
 com botões para ouvir. Funciona com português, inglês, espanhol e francês.</p>
@@ -65,46 +78,111 @@ class TelaTexto(QScrollArea):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
 
 
+def linha_marcada(marca, estilo, texto):
+    linha = QHBoxLayout()
+    linha.setSpacing(10)
+    simbolo = QLabel(marca)
+    simbolo.setAlignment(Qt.AlignCenter)
+    simbolo.setStyleSheet(estilo)
+    linha.addWidget(simbolo, alignment=Qt.AlignTop)
+    conteudo = Passos(texto)
+    conteudo.setWordWrap(True)
+    conteudo.setOpenExternalLinks(True)
+    linha.addWidget(conteudo, 1)
+    return linha, simbolo
+
+
 class TelaChave(QWidget):
     respondeu = Signal(str)
 
     def __init__(self, pai, botao, pronto):
         super().__init__(pai)
         self.pronto = pronto
+        self.paginas = QStackedWidget()
+        self.paginas.addWidget(self.pagina_chave(botao))
+        self.paginas.addWidget(self.pagina_comparar())
 
-        passos = Passos(TUTORIAL)
-        passos.setWordWrap(True)
-        passos.setOpenExternalLinks(True)
+        abas = QHBoxLayout()
+        abas.addStretch()
+        for i, nome in enumerate(("Colocar chave", "Com ou sem chave?")):
+            aba = botao(nome)
+            aba.setCheckable(True)
+            aba.setAutoExclusive(True)
+            aba.setChecked(i == 0)
+            aba.setFixedSize(170, 30)
+            aba.clicked.connect(lambda _, n=i: self.paginas.setCurrentIndex(n))
+            abas.addWidget(aba)
+        abas.addStretch()
+
+        self.aviso = QLabel()
+        self.aviso.setWordWrap(True)
+        self.aviso.setStyleSheet("color: #9aa3cc; font-size: 13px;")
+        pular = botao("Continuar sem chave")
+        pular.setFixedSize(180, 32)
+        pular.clicked.connect(pronto)
+
+        rodape = QHBoxLayout()
+        rodape.addWidget(self.aviso, 1)
+        rodape.addWidget(pular)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(22, 2, 22, 8)
+        layout.setSpacing(8)
+        layout.addLayout(abas)
+        layout.addWidget(self.paginas, 1)
+        layout.addLayout(rodape)
+        self.respondeu.connect(self.terminar)
+
+    def pagina_chave(self, botao):
+        pagina = QWidget()
+        layout = QVBoxLayout(pagina)
+        layout.setContentsMargins(4, 4, 4, 0)
+        layout.setSpacing(7)
+        for numero, texto in enumerate(PASSOS, 1):
+            linha, circulo = linha_marcada(
+                str(numero), "background: #172452; border: 1px solid #1565ff; border-radius: 11px; font-size: 12px;", texto)
+            circulo.setFixedSize(22, 22)
+            layout.addLayout(linha)
+        layout.addStretch()
 
         self.campo = QLineEdit(placeholderText="Cole sua chave aqui")
         self.campo.setEchoMode(QLineEdit.Password)
         self.campo.setFixedHeight(36)
         self.campo.returnPressed.connect(self.enviar)
-
-        self.aviso = QLabel("O plano gratuito tem 1 milhão de caracteres no total.")
-        self.aviso.setWordWrap(True)
-
-        pular = botao("Continuar sem chave")
-        pular.setFixedSize(190, 36)
-        pular.clicked.connect(pronto)
         self.salvar = botao("Salvar chave")
-        self.salvar.setFixedSize(150, 36)
+        self.salvar.setFixedSize(140, 36)
         self.salvar.clicked.connect(self.enviar)
 
-        rodape = QHBoxLayout()
-        rodape.addWidget(pular)
-        rodape.addStretch()
-        rodape.addWidget(self.salvar)
+        entrada = QHBoxLayout()
+        entrada.addWidget(self.campo, 1)
+        entrada.addWidget(self.salvar)
+        layout.addLayout(entrada)
+        return pagina
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(30, 8, 30, 8)
-        layout.setSpacing(10)
-        layout.addWidget(passos)
-        layout.addWidget(self.campo)
-        layout.addWidget(self.aviso)
-        layout.addStretch()
-        layout.addLayout(rodape)
-        self.respondeu.connect(self.terminar)
+    def pagina_comparar(self):
+        pagina = QWidget()
+        colunas = QHBoxLayout(pagina)
+        colunas.setContentsMargins(0, 0, 0, 0)
+        colunas.setSpacing(10)
+        for titulo, borda, pros, contras in COMPARACAO:
+            quadro = QFrame(objectName="opcao")
+            quadro.setStyleSheet(f"QFrame#opcao {{ background: #0b1025; border: 2px solid {borda}; border-radius: 16px; }}")
+            layout = QVBoxLayout(quadro)
+            layout.setContentsMargins(12, 8, 10, 8)
+            layout.setSpacing(3)
+            nome = QLabel(titulo)
+            nome.setStyleSheet("font-size: 15px; font-weight: bold;")
+            layout.addWidget(nome)
+            for marca, cor, itens in (("+", "#4fd1a0", pros), ("−", "#ff8a8a", contras)):
+                for item in itens:
+                    linha, simbolo = linha_marcada(marca, f"color: {cor}; font-weight: bold; font-size: 14px;", item)
+                    simbolo.setFixedWidth(10)
+                    linha.itemAt(1).widget().setStyleSheet("font-size: 12px;")
+                    linha.setSpacing(6)
+                    layout.addLayout(linha)
+            layout.addStretch()
+            colunas.addWidget(quadro, 1)
+        return pagina
 
     def enviar(self):
         valor = self.campo.text().strip()
