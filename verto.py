@@ -1,3 +1,4 @@
+import ctypes
 import json
 import os
 import queue
@@ -224,7 +225,10 @@ def processar_eventos(popup):
 
 def main():
     load_dotenv()
+    if sys.platform == "win32":
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Lucas.Verto")
     app = QApplication(sys.argv)
+    app.setWindowIcon(carregar_icone())
     app.setQuitOnLastWindowClosed(False)
     popup = Popup()
     janela = Janela(carregar_icone())
