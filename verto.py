@@ -73,7 +73,7 @@ def traduzir(texto):
 
     origem, destino = idiomas_escolhidos()
     if origem and origem == destino:
-        return texto, CODIGOS[origem][0]
+        return texto, CODIGOS[origem][0], CODIGOS[origem][0]
     consulta = (origem, destino, texto)
     if consulta in traducoes:
         return traducoes[consulta]
@@ -101,7 +101,7 @@ def traduzir(texto):
         origem = origem or ("Português" if destino == "Inglês" else "Inglês")
         resultado = MyMemoryTranslator(source=CODIGOS[origem][2], target=CODIGOS[destino][2]).translate(texto)
         fonte, alvo = CODIGOS[origem][0], CODIGOS[destino][0]
-    traducoes[consulta] = resultado, alvo
+    traducoes[consulta] = resultado, alvo, fonte
     return traducoes[consulta]
 
 
@@ -129,17 +129,19 @@ def buscar_traducao(posicao):
     inicio = time.monotonic()
     posicao = onde_esta() or posicao_do_mouse(posicao)
     achou = time.monotonic()
-    eventos.put(("traducao", ("…", posicao, None)))
-    idioma = None
+    eventos.put(("traducao", ("…", posicao, None, None)))
+    idioma = original = None
     try:
-        resultado, idioma = traduzir(texto)
+        resultado, idioma, fonte = traduzir(texto)
+        if fonte != idioma:
+            original = (texto, fonte)
         salvar(texto, resultado)
     except Exception as erro:
         print(f"Não consegui traduzir: {erro}")
         resultado = "Não consegui traduzir. Veja o terminal."
     fim = time.monotonic()
     print(f"posição: {achou - inicio:.2f} s | tradução: {fim - achou:.2f} s")
-    eventos.put(("traducao", (resultado, posicao, idioma)))
+    eventos.put(("traducao", (resultado, posicao, idioma, original)))
 
 
 def ao_apertar(tecla):
