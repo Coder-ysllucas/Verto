@@ -1,28 +1,21 @@
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPixmap
+from pathlib import Path
+
+from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 
-def desenhar_icone(cor):
-    imagem = QPixmap(64, 64)
-    imagem.fill(Qt.transparent)
-    p = QPainter(imagem)
-    p.setRenderHint(QPainter.Antialiasing)
-    p.setPen(Qt.NoPen)
-    p.setBrush(QColor(cor))
-    p.drawRoundedRect(2, 2, 60, 60, 16, 16)
-    fonte = QFont("Segoe UI")
-    fonte.setPixelSize(42)
-    fonte.setBold(True)
-    p.setFont(fonte)
-    p.setPen(QColor("#ffffff"))
-    p.drawText(imagem.rect(), Qt.AlignCenter, "V")
-    p.end()
-    return QIcon(imagem)
+ICONE = str(Path(__file__).parent / "assets" / "icone.png")
+
+
+def carregar_icone(pausado=False):
+    icone = QIcon(ICONE)
+    if pausado:
+        return QIcon(icone.pixmap(64, 64, QIcon.Disabled))
+    return icone
 
 
 def criar_bandeja(app, ao_pausar):
-    bandeja = QSystemTrayIcon(desenhar_icone("#8b5cf6"), app)
+    bandeja = QSystemTrayIcon(carregar_icone(), app)
     bandeja.setToolTip("Verto ligado")
 
     menu = QMenu()
@@ -31,7 +24,7 @@ def criar_bandeja(app, ao_pausar):
 
     def alternar(pausado):
         ao_pausar(pausado)
-        bandeja.setIcon(desenhar_icone("#6b7280" if pausado else "#8b5cf6"))
+        bandeja.setIcon(carregar_icone(pausado))
         bandeja.setToolTip("Verto pausado" if pausado else "Verto ligado")
 
     pausar.toggled.connect(alternar)

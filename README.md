@@ -1,5 +1,7 @@
 # Verto
 
+![Logo do Verto](assets/logo.png)
+
 Tradutor de texto selecionado (inglês para português) para Windows.
 
 Selecione um texto em inglês, aperte Ctrl+C duas vezes e veja a tradução em um balão sobre o texto. O ícone na bandeja permite pausar ou sair.
