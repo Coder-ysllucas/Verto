@@ -1,4 +1,6 @@
 import os
+import queue
+import sys
 import threading
 import time
 
@@ -6,40 +8,72 @@ import deepl
 import pyperclip
 from deep_translator import MyMemoryTranslator
 from dotenv import load_dotenv
-from pynput import keyboard
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication
+from pynput import keyboard, mouse
+
+from bandeja import criar_bandeja
+from popup import Popup
+from selecao import onde_esta
 
 INTERVALO = 0.5
 TECLA_C = 0x43
 TECLAS_CTRL = {keyboard.Key.ctrl, keyboard.Key.ctrl_l, keyboard.Key.ctrl_r}
 
+eventos = queue.Queue()
 ctrl_apertados = set()
 c_apertado = False
+pausado = False
 ultimo_ctrl_c = 0.0
+inicio_selecao = None
+ultimo_clique = (0.0, 0, 0)
+selecao = None
+ultimo_clique = (0.0, 0, 0)
+
+
+cliente = None
+traducoes = {}
 
 
 def traduzir(texto):
+    global cliente
+
+    if texto in traducoes:
+        return traducoes[texto]
     chave = os.getenv("DEEPL_API_KEY")
     if chave:
-        resultado = deepl.DeepLClient(chave).translate_text(
-            texto, source_lang="EN", target_lang="PT-BR"
-        )
-        return f"{resultado.text} (DeepL)"
-    resultado = MyMemoryTranslator(source="en-US", target="pt-BR").translate(texto)
-    return f"{resultado} (MyMemory)"
+        cliente = cliente or deepl.DeepLClient(chave)
+        resultado = cliente.translate_text(texto, source_lang="EN", target_lang="PT-BR").text
+    else:
+        resultado = MyMemoryTranslator(source="en-US", target="pt-BR").translate(texto)
+    traducoes[texto] = resultado
+    return resultado
 
 
-def mostrar_traducao():
+def posicao_do_mouse(posicao):
+    x, y = posicao or mouse.Controller().position
+    return (x, y - 10, y + 10)
+
+
+def buscar_traducao(posicao):
     texto = pyperclip.paste().strip()
     if not texto:
         return
+    posicao = onde_esta() or posicao_do_mouse(posicao)
     try:
-        print(f"Tradução: {traduzir(texto)}")
+        resultado = traduzir(texto)
     except Exception as erro:
         print(f"Não consegui traduzir: {erro}")
+        resultado = "Não consegui traduzir. Veja o terminal."
+    eventos.put(("traducao", (resultado, posicao)))
 
 
 def ao_apertar(tecla):
     global c_apertado, ultimo_ctrl_c
+
+    if tecla == keyboard.Key.esc:
+        eventos.put(("fechar", None))
+        return
 
     if tecla in TECLAS_CTRL:
         ctrl_apertados.add(tecla)
@@ -49,13 +83,13 @@ def ao_apertar(tecla):
         return
     c_apertado = True
 
-    if not ctrl_apertados:
+    if pausado or not ctrl_apertados:
         return
 
     agora = time.monotonic()
     if agora - ultimo_ctrl_c <= INTERVALO:
         ultimo_ctrl_c = 0.0
-        threading.Timer(0.15, mostrar_traducao).start()
+        threading.Timer(0.08, buscar_traducao, args=(selecao,)).start()
     else:
         ultimo_ctrl_c = agora
 
@@ -69,12 +103,69 @@ def ao_soltar(tecla):
         c_apertado = False
 
 
+def perto(a, b):
+    return abs(a[0] - b[0]) <= 5 and abs(a[1] - b[1]) <= 5
+
+
+def ao_clicar(x, y, botao, apertou):
+    global inicio_selecao, selecao, ultimo_clique
+
+    if apertou:
+        eventos.put(("clique", (x, y)))
+
+    if botao != mouse.Button.left:
+        return
+    if apertou:
+        inicio_selecao = (x, y)
+        return
+    if not inicio_selecao:
+        return
+
+    agora = time.monotonic()
+    arrastou = not perto(inicio_selecao, (x, y))
+    duplo = agora - ultimo_clique[0] <= 0.5 and perto(ultimo_clique[1:], (x, y))
+    if arrastou or duplo:
+        x_inicial, y_inicial = inicio_selecao
+        selecao = ((x_inicial + x) // 2, min(y_inicial, y))
+    ultimo_clique = (agora, x, y)
+
+
+def pausar(valor):
+    global pausado
+    pausado = valor
+
+
+def processar_eventos(popup):
+    while not eventos.empty():
+        tipo, dado = eventos.get()
+        if tipo == "traducao":
+            resultado, posicao = dado
+            popup.mostrar(resultado, posicao)
+        elif tipo == "fechar":
+            popup.fechar()
+        elif tipo == "clique":
+            popup.clicou(*dado)
+
+
 def main():
     load_dotenv()
+    app = QApplication(sys.argv)
+    app.setQuitOnLastWindowClosed(False)
+    popup = Popup()
+    bandeja = criar_bandeja(app, pausar)
+
+    keyboard.Listener(on_press=ao_apertar, on_release=ao_soltar, daemon=True).start()
+    mouse.Listener(on_click=ao_clicar, daemon=True).start()
+
+    threading.Thread(target=onde_esta, daemon=True).start()
+
+    relogio = QTimer()
+    relogio.timeout.connect(lambda: processar_eventos(popup))
+    relogio.start(30)
+
     print("Verto ligado. Selecione um texto e aperte Ctrl+C duas vezes.")
-    print("Para sair, feche este terminal.")
-    with keyboard.Listener(on_press=ao_apertar, on_release=ao_soltar) as ouvinte:
-        ouvinte.join()
+    print("Para sair, use o ícone na bandeja.")
+    app.exec()
 
 
 if __name__ == "__main__":

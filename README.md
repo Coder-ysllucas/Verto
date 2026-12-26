@@ -2,12 +2,14 @@
 
 Tradutor de texto selecionado (inglês para português) para Windows.
 
-**Status:** em desenvolvimento. Por enquanto, detecta Ctrl+C duas vezes e mostra a tradução no terminal.
+Selecione um texto em inglês, aperte Ctrl+C duas vezes e veja a tradução em um balão sobre o texto. O ícone na bandeja permite pausar ou sair.
 
 ## Como rodar
 
 ```
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python verto.py
+start .venv\Scripts\pythonw.exe verto.py
 ```
+
+Para usar o DeepL, crie um arquivo `.env` com `DEEPL_API_KEY=sua_chave`. Sem a chave, o Verto usa o MyMemory. O texto selecionado é enviado ao serviço de tradução.
