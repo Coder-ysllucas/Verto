@@ -25,12 +25,14 @@ class Popup(QWidget):
         self.fonte = QFont("Segoe UI")
         self.fonte.setPixelSize(17)
         self.progresso = 0.0
+        self.alvo = 0.0
         self.anim = QVariantAnimation(self)
         self.anim.valueChanged.connect(self.atualizar)
         self.anim.finished.connect(self.terminou)
 
     def mostrar(self, texto, posicao):
         centro, topo, base = posicao
+        ja_aberto = self.isVisible() and self.alvo == 1.0
         ponto, area = para_qt(centro, topo)
         embaixo, _ = para_qt(centro, base)
         self.texto = texto
@@ -45,6 +47,9 @@ class Popup(QWidget):
         ponta_y = self.cartao.bottom() + SETA if self.acima else self.cartao.top() - SETA
         self.ponta = QPointF(ponta_x, ponta_y)
         self.setGeometry(round(x - MARGEM), round(y - MARGEM), round(largura + 2 * MARGEM), round(altura + 2 * MARGEM))
+        if ja_aberto:
+            self.update()
+            return
         curva = QEasingCurve(QEasingCurve.OutBack)
         curva.setOvershoot(1.4)
         self.animar(0.0, 1.0, 160, curva)
@@ -104,12 +109,12 @@ class Popup(QWidget):
             p.drawRoundedRect(c.adjusted(-i, -i + 5, i, i + 5), RAIO + i, RAIO + i)
 
         fundo = QLinearGradient(c.topLeft(), c.bottomRight())
-        fundo.setColorAt(0, QColor("#26233a"))
-        fundo.setColorAt(1, QColor("#17161f"))
+        fundo.setColorAt(0, QColor("#1b2338"))
+        fundo.setColorAt(1, QColor("#0f1117"))
         p.setBrush(fundo)
-        p.setPen(QPen(QColor(139, 92, 246, 150), 1))
+        p.setPen(QPen(QColor(58, 124, 255, 170), 1))
         p.drawPath(forma)
 
         p.setFont(self.fonte)
-        p.setPen(QColor("#f5f3ff"))
+        p.setPen(QColor("#f4f6ff"))
         p.drawText(c.adjusted(20, 14, -20, -8), Qt.TextWordWrap, self.texto)

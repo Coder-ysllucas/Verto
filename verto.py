@@ -35,6 +35,15 @@ cliente = None
 traducoes = {}
 
 
+def traduzir_deepl(cliente, texto):
+    resposta = cliente.translate_text(texto, target_lang="PT-BR")
+    if resposta.detected_source_lang == "PT":
+        return cliente.translate_text(texto, source_lang="PT", target_lang="EN-US").text
+    if resposta.detected_source_lang != "EN":
+        return cliente.translate_text(texto, source_lang="EN", target_lang="PT-BR").text
+    return resposta.text
+
+
 def traduzir(texto):
     global cliente
 
@@ -43,11 +52,23 @@ def traduzir(texto):
     chave = os.getenv("DEEPL_API_KEY")
     if chave:
         cliente = cliente or deepl.DeepLClient(chave)
-        resultado = cliente.translate_text(texto, source_lang="EN", target_lang="PT-BR").text
+        resultado = traduzir_deepl(cliente, texto)
     else:
         resultado = MyMemoryTranslator(source="en-US", target="pt-BR").translate(texto)
     traducoes[texto] = resultado
     return resultado
+
+
+def conectar():
+    global cliente
+    chave = os.getenv("DEEPL_API_KEY")
+    if not chave:
+        return
+    try:
+        cliente = cliente or deepl.DeepLClient(chave)
+        cliente.get_usage()
+    except Exception as erro:
+        print(f"Não consegui conectar ao DeepL: {erro}")
 
 
 def posicao_do_mouse(posicao):
@@ -59,12 +80,17 @@ def buscar_traducao(posicao):
     texto = pyperclip.paste().strip()
     if not texto:
         return
+    inicio = time.monotonic()
     posicao = onde_esta() or posicao_do_mouse(posicao)
+    achou = time.monotonic()
+    eventos.put(("traducao", ("…", posicao)))
     try:
         resultado = traduzir(texto)
     except Exception as erro:
         print(f"Não consegui traduzir: {erro}")
         resultado = "Não consegui traduzir. Veja o terminal."
+    fim = time.monotonic()
+    print(f"posição: {achou - inicio:.2f} s | tradução: {fim - achou:.2f} s")
     eventos.put(("traducao", (resultado, posicao)))
 
 
@@ -158,6 +184,7 @@ def main():
     mouse.Listener(on_click=ao_clicar, daemon=True).start()
 
     threading.Thread(target=onde_esta, daemon=True).start()
+    threading.Thread(target=conectar, daemon=True).start()
 
     relogio = QTimer()
     relogio.timeout.connect(lambda: processar_eventos(popup))
