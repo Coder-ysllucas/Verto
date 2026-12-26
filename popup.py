@@ -23,8 +23,8 @@ class Popup(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.fonte = QFont()
-        self.fonte.setFamilies(["Segoe UI Variable Text", "Segoe UI"])
-        self.fonte.setPixelSize(17)
+        self.fonte.setFamilies(["Bahnschrift", "Segoe UI"])
+        self.fonte.setPixelSize(16)
         self.progresso = 0.0
         self.alvo = 0.0
         self.anim = QVariantAnimation(self)
