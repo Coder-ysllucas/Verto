@@ -1,8 +1,10 @@
+import json
 import os
 import queue
 import sys
 import threading
 import time
+from pathlib import Path
 
 import deepl
 import pyperclip
@@ -21,6 +23,13 @@ from selecao import onde_esta
 INTERVALO = 0.5
 TECLA_C = 0x43
 TECLAS_CTRL = {keyboard.Key.ctrl, keyboard.Key.ctrl_l, keyboard.Key.ctrl_r}
+IDIOMAS_ARQUIVO = Path(__file__).parent / "idiomas.json"
+CODIGOS = {
+    "Português": ("PT", "PT-BR", "pt-BR"),
+    "Inglês": ("EN", "EN-US", "en-US"),
+    "Espanhol": ("ES", "ES", "es-ES"),
+    "Francês": ("FR", "FR", "fr-FR"),
+}
 
 eventos = queue.Queue()
 ctrl_apertados = set()
@@ -37,27 +46,54 @@ cliente = None
 traducoes = {}
 
 
-def traduzir_deepl(cliente, texto):
-    resposta = cliente.translate_text(texto, target_lang="PT-BR")
-    if resposta.detected_source_lang == "PT":
-        return cliente.translate_text(texto, source_lang="PT", target_lang="EN-US").text
-    if resposta.detected_source_lang != "EN":
-        return cliente.translate_text(texto, source_lang="EN", target_lang="PT-BR").text
+def traduzir_deepl(cliente, texto, origem="Inglês", destino="Português"):
+    resposta = cliente.translate_text(texto, target_lang=CODIGOS[destino][1])
+    detectado = resposta.detected_source_lang
+    if detectado == CODIGOS[destino][0]:
+        return cliente.translate_text(texto, source_lang=CODIGOS[destino][0], target_lang=CODIGOS[origem][1]).text
+    if detectado != CODIGOS[origem][0]:
+        return cliente.translate_text(texto, source_lang=CODIGOS[origem][0], target_lang=CODIGOS[destino][1]).text
     return resposta.text
+
+
+def idiomas_escolhidos():
+    try:
+        salvos = json.loads(IDIOMAS_ARQUIVO.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, None
+    return tuple(salvos.get(lado) if salvos.get(lado) in CODIGOS else None for lado in ("origem", "destino"))
 
 
 def traduzir(texto):
     global cliente
 
-    if texto in traducoes:
-        return traducoes[texto]
+    origem, destino = idiomas_escolhidos()
+    if origem and origem == destino:
+        return texto
+    consulta = (origem, destino, texto)
+    if consulta in traducoes:
+        return traducoes[consulta]
+    par = bool(origem and destino)
+    if origem and not destino:
+        destino = "Inglês" if origem == "Português" else "Português"
     chave = os.getenv("DEEPL_API_KEY")
     if chave:
         cliente = cliente or deepl.DeepLClient(chave)
-        resultado = traduzir_deepl(cliente, texto)
+        if par:
+            resultado = traduzir_deepl(cliente, texto, origem, destino)
+        elif destino:
+            resultado = cliente.translate_text(
+                texto,
+                source_lang=CODIGOS[origem][0] if origem else None,
+                target_lang=CODIGOS[destino][1],
+            ).text
+        else:
+            resultado = traduzir_deepl(cliente, texto)
     else:
-        resultado = MyMemoryTranslator(source="en-US", target="pt-BR").translate(texto)
-    traducoes[texto] = resultado
+        destino = destino or "Português"
+        origem = origem or ("Português" if destino == "Inglês" else "Inglês")
+        resultado = MyMemoryTranslator(source=CODIGOS[origem][2], target=CODIGOS[destino][2]).translate(texto)
+    traducoes[consulta] = resultado
     return resultado
 
 

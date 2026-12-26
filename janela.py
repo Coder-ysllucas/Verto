@@ -1,24 +1,31 @@
 from PySide6.QtCore import Property, QEasingCurve, QPointF, QPropertyAnimation, QRectF, Qt, QTimer, QVariantAnimation
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QLinearGradient, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import (QAbstractButton, QGraphicsOpacityEffect, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-                               QMenu, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+                               QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 import json
+import time
 from pathlib import Path
 
 import historico
 import inicio
+from lista import Lista, bandeira
 
 ESTILO = """
-QWidget { background: #0f1117; color: #f4f6ff; font-family: "Bahnschrift", "Segoe UI"; font-size: 13px; }
-QLineEdit { background: #1b2338; border: 1px solid #2a3556; border-radius: 7px; padding: 5px 10px; }
-QLineEdit:focus { border-color: #3a7cff; }
-QTableWidget { background: #141824; border: none; border-radius: 10px; }
-QTableWidget::item { padding: 3px; border-bottom: 1px solid #1f2638; }
-QTableWidget::item:selected { background: #24408a; }
-QHeaderView::section { background: #141824; color: #8c96b5; border: none; padding: 5px; }
-QPushButton { background: #1b2338; border: none; border-radius: 7px; padding: 5px 10px; }
-QPushButton:hover { background: #24408a; }
+QWidget { background: transparent; color: #f4f6ff; font-family: "Bahnschrift", "Segoe UI"; font-size: 13px; }
+QLineEdit { background: #0b1025; border: 2px solid #232b55; border-radius: 17px; padding: 6px 14px; }
+QLineEdit:hover { border-color: #34468c; }
+QLineEdit:focus { border-color: #1565ff; }
+QTableWidget { background: #0b1025; alternate-background-color: #0e1531; border: 2px solid #232b55; border-radius: 14px; padding: 4px; outline: 0; }
+QTableWidget::item { padding: 3px 8px; border: none; }
+QTableWidget::item:selected { background: #24408a; color: #ffffff; }
+QHeaderView { background: transparent; }
+QHeaderView::section { background: transparent; color: #7f95d9; border: none; border-bottom: 1px solid #232b55; padding: 5px 8px; }
+QScrollBar:vertical { background: transparent; width: 8px; margin: 2px; }
+QScrollBar::handle:vertical { background: #34468c; border-radius: 2px; min-height: 24px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
+QFrame#cartao { background: #0b1025; border: 2px solid #232b55; border-radius: 19px; }
 """
 
 
@@ -54,7 +61,7 @@ class Deslizante(QAbstractButton):
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen)
         t = self._posicao
-        antes, depois = QColor("#3a4157"), QColor("#3a7cff")
+        antes, depois = QColor("#232b55"), QColor("#1565ff")
         p.setBrush(QColor.fromRgbF(
             antes.redF() + (depois.redF() - antes.redF()) * t,
             antes.greenF() + (depois.greenF() - antes.greenF()) * t,
@@ -96,9 +103,11 @@ class Botao(QPushButton):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(int(27 + 9 * self.brilho), int(35 + 29 * self.brilho), int(56 + 82 * self.brilho)))
+        p.setPen(QPen(QColor(int(35 + 40 * self.brilho), int(43 + 65 * self.brilho), int(85 + 120 * self.brilho)), 2))
+        p.setBrush(QColor(int(11 + 15 * self.brilho), int(16 + 26 * self.brilho), int(37 + 65 * self.brilho)))
         recuo = 1.5 if self.isDown() else 0
-        p.drawRoundedRect(QRectF(self.rect()).adjusted(recuo, recuo, -recuo, -recuo), 7, 7)
+        area = QRectF(self.rect()).adjusted(1 + recuo, 1 + recuo, -1 - recuo, -1 - recuo)
+        p.drawRoundedRect(area, area.height() / 2, area.height() / 2)
         p.setPen(QColor("#f4f6ff"))
         p.drawText(self.rect(), Qt.AlignCenter, self.text())
 
@@ -112,6 +121,7 @@ class Historico(QWidget):
         self.resize(440, 320)
 
         self.busca = QLineEdit(placeholderText="Buscar no histórico")
+        self.busca.setFixedHeight(36)
         self.busca.textChanged.connect(self.atualizar)
 
         self.tabela = QTableWidget(0, 3)
@@ -122,6 +132,9 @@ class Historico(QWidget):
         cabecalho.setSectionResizeMode(2, QHeaderView.ResizeToContents)
         self.tabela.verticalHeader().hide()
         self.tabela.setShowGrid(False)
+        self.tabela.setAlternatingRowColors(True)
+        self.tabela.setFocusPolicy(Qt.NoFocus)
+        cabecalho.setHighlightSections(False)
         self.tabela.setEditTriggers(QTableWidget.NoEditTriggers)
         self.tabela.setSelectionBehavior(QTableWidget.SelectRows)
 
@@ -131,15 +144,23 @@ class Historico(QWidget):
         self.chave.setChecked(inicio.ligado())
         self.chave.toggled.connect(lambda ligado: QTimer.singleShot(260, lambda: inicio.definir(ligado)))
 
+        apagar.setFixedSize(170, 38)
+        cartao = QFrame(objectName="cartao")
+        cartao.setFixedHeight(38)
+        dentro = QHBoxLayout(cartao)
+        dentro.setContentsMargins(16, 0, 8, 0)
+        dentro.addWidget(QLabel("Iniciar com o Windows"))
+        dentro.addStretch()
+        dentro.addWidget(self.chave)
+
         rodape = QHBoxLayout()
-        rodape.addWidget(self.chave)
-        rodape.addWidget(QLabel("Iniciar com o Windows"))
-        rodape.addStretch()
+        rodape.setSpacing(10)
+        rodape.addWidget(cartao)
         rodape.addWidget(apagar)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(8)
+        layout.setContentsMargins(16, 6, 16, 6)
+        layout.setSpacing(10)
         layout.addWidget(self.busca)
         layout.addWidget(self.tabela)
         layout.addLayout(rodape)
@@ -155,7 +176,10 @@ class Historico(QWidget):
         self.tabela.setRowCount(len(linhas))
         for i, linha in enumerate(linhas):
             for j, valor in enumerate(linha):
-                self.tabela.setItem(i, j, QTableWidgetItem(str(valor)))
+                item = QTableWidgetItem(str(valor))
+                if j == 2:
+                    item.setTextAlignment(Qt.AlignCenter)
+                self.tabela.setItem(i, j, item)
 
     def apagar(self):
         for linha in self.tabela.selectionModel().selectedRows():
@@ -168,7 +192,7 @@ ESCALA = 635 / 1588
 NOMES = ["Português", "Inglês", "Espanhol", "Francês"]
 ZONAS = {"ajustes": QRectF(40, 760, 54, 50), "voltar": QRectF(40, 20, 54, 50), "min": QRectF(1423, 18, 54, 50),
          "fechar": QRectF(1509, 18, 54, 50), "origem": QRectF(236, 429, 456, 89),
-         "trocar": QRectF(752, 435, 84, 76), "destino": QRectF(896, 429, 455, 89)}
+         "destino": QRectF(896, 429, 455, 89)}
 
 
 class Janela(QWidget):
@@ -183,7 +207,9 @@ class Janela(QWidget):
         self.sobre = self.apertado = None
         self.foco = {nome: 0.0 for nome in ZONAS}
         self.toque = dict(self.foco)
-        self.giro = self.giro_alvo = 0.0
+        self.seta = {"origem": 0.0, "destino": 0.0}
+        self.lista_aberta = None
+        self.lista_fechada = (None, 0.0)
         self.t = 0.0
         self.aberto = False
         self.relogio = QTimer(self)
@@ -191,15 +217,14 @@ class Janela(QWidget):
         self.relogio.timeout.connect(self.passo)
         self.painel = Historico(icone)
         self.painel.setParent(self)
-        self.painel.setStyleSheet(ESTILO + "QLabel { background: transparent; }")
-        self.opacidade = QGraphicsOpacityEffect(self.painel)
-        self.painel.setGraphicsEffect(self.opacidade)
+        self.painel.setStyleSheet(ESTILO)
+        self.painel.setGeometry(10, 44, 615, 282)
         self.painel.hide()
         self.transicao = QVariantAnimation(self)
-        self.transicao.setDuration(380)
+        self.transicao.setDuration(420)
         self.transicao.setEasingCurve(QEasingCurve.InOutCubic)
         self.transicao.valueChanged.connect(self.mover)
-        self.transicao.finished.connect(lambda: self.painel.setVisible(self.aberto))
+        self.transicao.finished.connect(self.terminar)
         self.idiomas = {"origem": None, "destino": None}
         if IDIOMAS_ARQUIVO.exists():
             salvos = json.loads(IDIOMAS_ARQUIVO.read_text(encoding="utf-8"))
@@ -215,7 +240,6 @@ class Janela(QWidget):
         self.aberto = abrir
         if abrir:
             self.painel.atualizar()
-            self.painel.show()
         self.sobre = self.apertado = None
         self.transicao.stop()
         self.transicao.setStartValue(float(self.t))
@@ -225,9 +249,17 @@ class Janela(QWidget):
 
     def mover(self, valor):
         self.t = valor
-        self.painel.setGeometry(10, round(44 + 36 * (1 - valor)), 615, 282)
-        self.opacidade.setOpacity(max(0.0, valor * 1.6 - 0.6))
+        self.painel.setGeometry(10 - round(635 * (1 - valor)), 44, 615, 282)
+        self.painel.setVisible(valor > 0)
         self.update()
+
+    def terminar(self):
+        self.painel.setVisible(self.aberto)
+
+    def forma(self):
+        caminho = QPainterPath()
+        caminho.addRoundedRect(QRectF(2, 2, 1584, 830), 26, 26)
+        return caminho
 
     def passo(self):
         parado = True
@@ -236,15 +268,18 @@ class Janela(QWidget):
                 falta = alvo - valores[nome]
                 valores[nome] = valores[nome] + falta * ritmo if abs(falta) > 0.005 else float(alvo)
                 parado = parado and valores[nome] == alvo
-        falta = self.giro_alvo - self.giro
-        self.giro = self.giro + falta * 0.16 if abs(falta) > 0.5 else self.giro_alvo
-        if parado and self.giro == self.giro_alvo:
+        for lado, valor in self.seta.items():
+            alvo = 180.0 if self.lista_aberta == lado else 0.0
+            falta = alvo - valor
+            self.seta[lado] = valor + falta * 0.22 if abs(falta) > 0.5 else alvo
+            parado = parado and self.seta[lado] == alvo
+        if parado:
             self.relogio.stop()
         self.update()
 
     def zona(self, ponto):
         real = ponto.x() / ESCALA, ponto.y() / ESCALA
-        fora = ("ajustes", "origem", "trocar", "destino") if self.aberto else ("voltar",)
+        fora = ("ajustes", "origem", "destino") if self.aberto else ("voltar",)
         return next((n for n, r in ZONAS.items() if n not in fora and r.contains(*real)), None)
 
     def mouseMoveEvent(self, evento):
@@ -259,7 +294,11 @@ class Janela(QWidget):
     def mousePressEvent(self, evento):
         if evento.button() != Qt.LeftButton:
             return
-        self.apertado = self.zona(evento.position())
+        nome = self.zona(evento.position())
+        lado, quando = self.lista_fechada
+        if nome and nome == lado and time.monotonic() - quando < 0.25:
+            return
+        self.apertado = nome
         if self.apertado:
             self.relogio.start()
         else:
@@ -276,9 +315,6 @@ class Janela(QWidget):
             self.showMinimized()
         elif nome == "fechar":
             self.close()
-        elif nome == "trocar":
-            self.giro_alvo += 180
-            self.definir(self.idiomas["destino"], self.idiomas["origem"])
         else:
             self.escolher(nome)
 
@@ -287,24 +323,23 @@ class Janela(QWidget):
             self.configuracoes(False)
 
     def escolher(self, lado):
-        menu = QMenu(self)
-        menu.setStyleSheet(ESTILO + "QMenu::item { padding: 6px 24px; } QMenu::item:selected { background: #24408a; }")
-        for nome in NOMES:
-            menu.addAction(nome)
         area = ZONAS[lado]
-        fim = self.mapToGlobal(QPointF(area.x() * ESCALA + 12, area.bottom() * ESCALA + 4).toPoint())
-        entrada = QPropertyAnimation(menu, b"windowOpacity", menu)
-        entrada.setDuration(160)
-        entrada.setStartValue(0.0)
-        entrada.setEndValue(1.0)
-        entrada.start()
-        acao = menu.exec(fim)
-        self.sobre = None
+        ponto = self.mapToGlobal(QPointF(area.x() * ESCALA, area.bottom() * ESCALA + 4).toPoint())
+        lista = Lista(self, NOMES, self.idiomas[lado], round(area.width() * ESCALA),
+                      lambda nome: self.selecionar(lado, nome), self.fechou)
+        self.lista_aberta = lado
         self.relogio.start()
-        if acao:
-            novos = dict(self.idiomas)
-            novos[lado] = acao.text()
-            self.definir(novos["origem"], novos["destino"])
+        lista.abrir(ponto)
+
+    def selecionar(self, lado, nome):
+        novos = dict(self.idiomas)
+        novos[lado] = nome
+        self.definir(novos["origem"], novos["destino"])
+
+    def fechou(self):
+        self.lista_fechada = (self.lista_aberta, time.monotonic())
+        self.lista_aberta = self.sobre = None
+        self.relogio.start()
 
     def definir(self, origem, destino):
         self.idiomas = {"origem": origem, "destino": destino}
@@ -360,14 +395,20 @@ class Janela(QWidget):
         p.setPen(QPen(QColor(int(35 + 40 * foco), int(43 + 65 * foco), int(85 + 120 * foco)), 2))
         p.setBrush(QColor(int(11 + 7 * foco), int(16 + 11 * foco), int(37 + 25 * foco)))
         p.drawRoundedRect(r, 44, 44)
-        self.traco(p, "#d5daf5", 3)
         cx = int(r.x() + 57)
-        p.drawEllipse(QRectF(cx - 20, -20, 40, 40))
-        p.drawEllipse(QRectF(cx - 9, -20, 18, 40))
-        p.drawLine(cx - 20, 0, cx + 20, 0)
+        if self.idiomas[lado]:
+            bandeira(p, self.idiomas[lado], QRectF(cx - 22, -22, 44, 44))
+        else:
+            self.traco(p, "#d5daf5", 3)
+            p.drawEllipse(QRectF(cx - 20, -20, 40, 40))
+            p.drawEllipse(QRectF(cx - 9, -20, 18, 40))
+            p.drawLine(cx - 20, 0, cx + 20, 0)
         self.texto(p, int(r.x() + 115), 9, self.idiomas[lado] or "Selecione o idioma", 27)
-        x, y = int(r.right() - 46), int(3 * foco)
-        self.linhas(p, ((x - 9, y - 4, x, y + 5), (x, y + 5, x + 9, y - 4)))
+        p.save()
+        p.translate(r.right() - 46, 0)
+        p.rotate(self.seta[lado])
+        self.linhas(p, ((-9, -4, 0, 5), (0, 5, 9, -4)))
+        p.restore()
 
     def marca(self, p, x, y, escala, texto_x):
         p.save()
@@ -386,12 +427,8 @@ class Janela(QWidget):
         self.texto(p, texto_x, 332, "Verto", 118, familia="Segoe UI Variable Display")
         p.restore()
 
-    def paintEvent(self, evento):
-        p = QPainter(self)
-        p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
-        p.scale(ESCALA, ESCALA)
-        forma = QPainterPath()
-        forma.addRoundedRect(QRectF(2, 2, 1584, 830), 26, 26)
+    def fundo(self, p):
+        forma = self.forma()
         p.fillPath(forma, QColor("#030816"))
         p.save()
         p.setClipPath(forma)
@@ -411,24 +448,35 @@ class Janela(QWidget):
         p.restore()
         self.traco(p, "#2c3a7a", 2)
         p.drawPath(forma)
-        self.animado(p, "min", lambda p: self.linhas(p, ((-12, 0, 12, 0),)))
-        self.animado(p, "fechar", lambda p: self.linhas(p, ((-11, -11, 11, 11), (11, -11, -11, 11))))
-        inicio_ = max(0.0, 1 - self.t * 1.8)
-        if inicio_:
-            p.save()
-            p.setOpacity(inicio_)
-            p.translate(794, 417)
-            p.scale(1 - 0.08 * self.t, 1 - 0.08 * self.t)
-            p.translate(-794, -417 - 60 * self.t)
-            self.marca(p, 44, 28, 0.34, 765)
-            self.marca(p, 507, 225, 1, 781)
-            self.animado(p, "origem", lambda p: self.seletor(p, "origem"), fundo=False)
-            self.animado(p, "destino", lambda p: self.seletor(p, "destino"), fundo=False)
-            self.animado(p, "trocar", lambda p: self.linhas(p, ((-28, -13, 24, -13), (10, -25, 25, -13), (25, -13, 10, -1),
-                         (-26, 13, 26, 13), (-12, 1, -27, 13), (-27, 13, -12, 25)), "#1565ff", 7), self.giro)
-            self.animado(p, "ajustes", self.engrenagem, 60 * self.foco["ajustes"])
-            p.restore()
+
+    def paintEvent(self, evento):
+        p = QPainter(self)
+        p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
+        p.scale(ESCALA, ESCALA)
+        self.fundo(p)
+        p.save()
+        p.setClipPath(self.forma())
+        if self.t < 1:
+            self.principal(p)
         if self.t:
-            p.setOpacity(self.t)
+            p.translate(-1588 * (1 - self.t), 0)
             self.animado(p, "voltar", lambda p: self.linhas(p, ((-16, 0, 16, 0), (-16, 0, -3, -13), (-16, 0, -3, 13))))
             self.texto(p, 118, 56, "Configurações", 34)
+        p.restore()
+        self.animado(p, "min", lambda p: self.linhas(p, ((-12, 0, 12, 0),)))
+        self.animado(p, "fechar", lambda p: self.linhas(p, ((-11, -11, 11, 11), (11, -11, -11, 11))))
+
+    def principal(self, p):
+        p.save()
+        p.translate(1588 * self.t, 0)
+        self.marca(p, 44, 28, 0.34, 765)
+        self.marca(p, 507, 225, 1, 781)
+        self.animado(p, "origem", lambda p: self.seletor(p, "origem"), fundo=False)
+        self.animado(p, "destino", lambda p: self.seletor(p, "destino"), fundo=False)
+        p.save()
+        p.translate(794, 473)
+        self.linhas(p, ((-28, -13, 24, -13), (10, -25, 25, -13), (25, -13, 10, -1),
+                        (-26, 13, 26, 13), (-12, 1, -27, 13), (-27, 13, -12, 25)), "#1565ff", 7)
+        p.restore()
+        self.animado(p, "ajustes", self.engrenagem, 60 * self.foco["ajustes"] + 240 * self.t)
+        p.restore()
