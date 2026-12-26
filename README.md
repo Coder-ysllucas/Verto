@@ -13,7 +13,7 @@ Tradutor de texto selecionado para Windows. Selecione um texto, aperte **Ctrl+C 
 
 ## Instalação
 
-Execute o `VertoSetup.exe`. Não precisa de Python nem de permissão de administrador.
+[Baixe o VertoSetup.exe] e execute. Não precisa de Python nem de permissão de administrador.
 
 Na primeira abertura, o Verto mostra como criar uma chave gratuita da DeepL. Também dá para continuar sem chave, usando o MyMemory, sem a tradução nos dois sentidos.
 
