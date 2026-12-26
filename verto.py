@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication
 from pynput import keyboard, mouse
 
 from bandeja import criar_bandeja
+from historico import salvar
 from popup import Popup
 from selecao import onde_esta
 
@@ -86,6 +87,7 @@ def buscar_traducao(posicao):
     eventos.put(("traducao", ("…", posicao)))
     try:
         resultado = traduzir(texto)
+        salvar(texto, resultado)
     except Exception as erro:
         print(f"Não consegui traduzir: {erro}")
         resultado = "Não consegui traduzir. Veja o terminal."
