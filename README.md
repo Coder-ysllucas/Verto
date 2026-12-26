@@ -4,6 +4,8 @@
 
 Tradutor de texto selecionado para Windows. Selecione um texto, aperte **Ctrl+C duas vezes** e a tradução aparece em um balão perto da seleção.
 
+![alt text](<Captura de tela 2026-12-26 144151.png>)
+
 ## O que faz
 
 - Traduz entre português, inglês, espanhol e francês.
