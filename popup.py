@@ -22,7 +22,8 @@ class Popup(QWidget):
         super().__init__(None, Qt.FramelessWindowHint | Qt.Tool | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
-        self.fonte = QFont("Segoe UI")
+        self.fonte = QFont()
+        self.fonte.setFamilies(["Segoe UI Variable Text", "Segoe UI"])
         self.fonte.setPixelSize(17)
         self.progresso = 0.0
         self.alvo = 0.0

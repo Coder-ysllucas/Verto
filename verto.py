@@ -12,8 +12,9 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 from pynput import keyboard, mouse
 
-from bandeja import criar_bandeja
+from bandeja import carregar_icone, criar_bandeja
 from historico import salvar
+from janela import Janela
 from popup import Popup
 from selecao import onde_esta
 
@@ -180,7 +181,8 @@ def main():
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     popup = Popup()
-    bandeja = criar_bandeja(app, pausar)
+    janela = Janela(carregar_icone())
+    bandeja = criar_bandeja(app, pausar, janela.abrir)
 
     keyboard.Listener(on_press=ao_apertar, on_release=ao_soltar, daemon=True).start()
     mouse.Listener(on_click=ao_clicar, daemon=True).start()
