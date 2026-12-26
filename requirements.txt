@@ -5,3 +5,4 @@ uiautomation==2.0.29
 deepl==2.2.0
 python-dotenv
 PySide6-Essentials
+piper-tts

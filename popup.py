@@ -2,9 +2,12 @@ from PySide6.QtCore import QEasingCurve, QPointF, QRect, QRectF, Qt, QVariantAni
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
+import voz
+
 MARGEM = 28
 SETA = 9
 RAIO = 14
+BOTAO = 28
 
 
 def para_qt(x, y):
@@ -27,19 +30,25 @@ class Popup(QWidget):
         self.fonte.setPixelSize(16)
         self.progresso = 0.0
         self.alvo = 0.0
+        self.idioma = None
+        self.sobre = False
+        self.setMouseTracking(True)
         self.anim = QVariantAnimation(self)
         self.anim.valueChanged.connect(self.atualizar)
         self.anim.finished.connect(self.terminou)
 
-    def mostrar(self, texto, posicao):
+    def mostrar(self, texto, posicao, idioma=None):
+        self.idioma = idioma if voz.disponivel(idioma) else None
+        self.sobre = False
+        self.unsetCursor()
         centro, topo, base = posicao
         ja_aberto = self.isVisible() and self.alvo == 1.0
         ponto, area = para_qt(centro, topo)
         embaixo, _ = para_qt(centro, base)
         self.texto = texto
         caixa = QFontMetrics(self.fonte).boundingRect(QRect(0, 0, 340, 2000), Qt.TextWordWrap, texto)
-        largura = max(caixa.width() + 40, 60)
-        altura = caixa.height() + 28
+        largura = max(caixa.width() + 40, 60) + (BOTAO + 4 if self.idioma else 0)
+        altura = max(caixa.height() + 28, BOTAO + 16 if self.idioma else 0)
         x = min(max(ponto.x() - largura / 2, area.left() + 8), area.right() - largura - 8)
         self.acima = ponto.y() - altura - SETA - 2 >= area.top()
         y = ponto.y() - altura - SETA - 2 if self.acima else embaixo.y() + SETA + 2
@@ -55,6 +64,24 @@ class Popup(QWidget):
         curva.setOvershoot(1.4)
         self.animar(0.0, 1.0, 160, curva)
         self.show()
+
+    def area_do_botao(self):
+        return QRectF(self.cartao.right() - BOTAO - 10, self.cartao.center().y() - BOTAO / 2, BOTAO, BOTAO)
+
+    def mouseMoveEvent(self, evento):
+        sobre = bool(self.idioma) and self.area_do_botao().contains(evento.position())
+        if sobre != self.sobre:
+            self.sobre = sobre
+            self.setCursor(Qt.PointingHandCursor if sobre else Qt.ArrowCursor)
+            self.update()
+
+    def leaveEvent(self, evento):
+        self.sobre = False
+        self.update()
+
+    def mousePressEvent(self, evento):
+        if evento.button() == Qt.LeftButton and self.idioma and self.area_do_botao().contains(evento.position()):
+            voz.falar(self.texto, self.idioma)
 
     def fechar(self):
         if self.isVisible():
@@ -118,4 +145,24 @@ class Popup(QWidget):
 
         p.setFont(self.fonte)
         p.setPen(QColor("#f4f6ff"))
-        p.drawText(c.adjusted(20, 14, -20, -8), Qt.TextWordWrap, self.texto)
+        direita = -20 - (BOTAO + 4 if self.idioma else 0)
+        p.drawText(c.adjusted(20, 14, direita, -8), Qt.TextWordWrap, self.texto)
+        if self.idioma:
+            self.alto_falante(p)
+
+    def alto_falante(self, p):
+        area = self.area_do_botao()
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(58, 124, 255, 90 if self.sobre else 35))
+        p.drawEllipse(area)
+        p.translate(area.center())
+        corpo = QPainterPath()
+        corpo.moveTo(-7, -3)
+        for x, y in ((-4, -3), (1, -7), (1, 7), (-4, 3), (-7, 3)):
+            corpo.lineTo(x, y)
+        corpo.closeSubpath()
+        p.fillPath(corpo, QColor("#f4f6ff"))
+        p.setPen(QPen(QColor("#f4f6ff"), 1.6, Qt.SolidLine, Qt.RoundCap))
+        p.setBrush(Qt.NoBrush)
+        for raio in (4, 8):
+            p.drawArc(QRectF(1 - raio, -raio, 2 * raio, 2 * raio), -45 * 16, 90 * 16)

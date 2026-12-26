@@ -19,6 +19,7 @@ from historico import salvar
 from janela import Janela
 from popup import Popup
 from selecao import onde_esta
+import voz
 
 INTERVALO = 0.5
 TECLA_C = 0x43
@@ -50,10 +51,13 @@ def traduzir_deepl(cliente, texto, origem="Inglês", destino="Português"):
     resposta = cliente.translate_text(texto, target_lang=CODIGOS[destino][1])
     detectado = resposta.detected_source_lang
     if detectado == CODIGOS[destino][0]:
-        return cliente.translate_text(texto, source_lang=CODIGOS[destino][0], target_lang=CODIGOS[origem][1]).text
-    if detectado != CODIGOS[origem][0]:
-        return cliente.translate_text(texto, source_lang=CODIGOS[origem][0], target_lang=CODIGOS[destino][1]).text
-    return resposta.text
+        fonte, alvo = destino, origem
+    elif detectado != CODIGOS[origem][0]:
+        fonte, alvo = origem, destino
+    else:
+        return resposta.text, detectado, CODIGOS[destino][0]
+    resposta = cliente.translate_text(texto, source_lang=CODIGOS[fonte][0], target_lang=CODIGOS[alvo][1])
+    return resposta.text, CODIGOS[fonte][0], CODIGOS[alvo][0]
 
 
 def idiomas_escolhidos():
@@ -69,7 +73,7 @@ def traduzir(texto):
 
     origem, destino = idiomas_escolhidos()
     if origem and origem == destino:
-        return texto
+        return texto, CODIGOS[origem][0]
     consulta = (origem, destino, texto)
     if consulta in traducoes:
         return traducoes[consulta]
@@ -80,21 +84,25 @@ def traduzir(texto):
     if chave:
         cliente = cliente or deepl.DeepLClient(chave)
         if par:
-            resultado = traduzir_deepl(cliente, texto, origem, destino)
+            resultado, fonte, alvo = traduzir_deepl(cliente, texto, origem, destino)
         elif destino:
-            resultado = cliente.translate_text(
+            resposta = cliente.translate_text(
                 texto,
                 source_lang=CODIGOS[origem][0] if origem else None,
                 target_lang=CODIGOS[destino][1],
-            ).text
+            )
+            resultado = resposta.text
+            fonte = CODIGOS[origem][0] if origem else resposta.detected_source_lang
+            alvo = CODIGOS[destino][0]
         else:
-            resultado = traduzir_deepl(cliente, texto)
+            resultado, fonte, alvo = traduzir_deepl(cliente, texto)
     else:
         destino = destino or "Português"
         origem = origem or ("Português" if destino == "Inglês" else "Inglês")
         resultado = MyMemoryTranslator(source=CODIGOS[origem][2], target=CODIGOS[destino][2]).translate(texto)
-    traducoes[consulta] = resultado
-    return resultado
+        fonte, alvo = CODIGOS[origem][0], CODIGOS[destino][0]
+    traducoes[consulta] = resultado, alvo
+    return traducoes[consulta]
 
 
 def conectar():
@@ -121,16 +129,17 @@ def buscar_traducao(posicao):
     inicio = time.monotonic()
     posicao = onde_esta() or posicao_do_mouse(posicao)
     achou = time.monotonic()
-    eventos.put(("traducao", ("…", posicao)))
+    eventos.put(("traducao", ("…", posicao, None)))
+    idioma = None
     try:
-        resultado = traduzir(texto)
+        resultado, idioma = traduzir(texto)
         salvar(texto, resultado)
     except Exception as erro:
         print(f"Não consegui traduzir: {erro}")
         resultado = "Não consegui traduzir. Veja o terminal."
     fim = time.monotonic()
     print(f"posição: {achou - inicio:.2f} s | tradução: {fim - achou:.2f} s")
-    eventos.put(("traducao", (resultado, posicao)))
+    eventos.put(("traducao", (resultado, posicao, idioma)))
 
 
 def ao_apertar(tecla):
@@ -204,8 +213,7 @@ def processar_eventos(popup):
     while not eventos.empty():
         tipo, dado = eventos.get()
         if tipo == "traducao":
-            resultado, posicao = dado
-            popup.mostrar(resultado, posicao)
+            popup.mostrar(*dado)
         elif tipo == "fechar":
             popup.fechar()
         elif tipo == "clique":
@@ -225,6 +233,7 @@ def main():
 
     threading.Thread(target=onde_esta, daemon=True).start()
     threading.Thread(target=conectar, daemon=True).start()
+    threading.Thread(target=voz.preparar, daemon=True).start()
 
     relogio = QTimer()
     relogio.timeout.connect(lambda: processar_eventos(popup))
