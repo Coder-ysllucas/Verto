@@ -1,10 +1,16 @@
-# Verto
+<div align="center">
 
-![Logo do Verto](assets/logo.png)
+<img src="assets/logo.png" alt="Logo do Verto" width="380">
 
-Tradutor de texto selecionado para Windows. Selecione um texto, aperte **Ctrl+C duas vezes** e a tradução aparece em um balão perto da seleção.
+**Selecione um texto, aperte Ctrl+C duas vezes e veja a tradução ali mesmo.**
 
-![alt text](<Captura de tela 2026-12-26 144151.png>)
+Tradutor de texto selecionado para Windows.
+
+[**Baixar o VertoSetup.exe**](../../releases/latest)
+
+<img src="docs/balao.png" alt="Balão com a tradução e os botões de áudio" width="360">
+
+</div>
 
 ## O que faz
 
@@ -13,11 +19,21 @@ Tradutor de texto selecionado para Windows. Selecione um texto, aperte **Ctrl+C 
 - Fica na bandeja, com as opções de abrir, pausar e sair.
 - Permite ajustar a velocidade da voz, a fala automática do inglês e o início com o Windows.
 
+## Telas
+
+| Idiomas | Configurações |
+| :---: | :---: |
+| <img src="docs/principal.png" alt="Tela principal" width="400"> | <img src="docs/configuracoes.png" alt="Configurações" width="400"> |
+
 ## Instalação
 
-[Baixe o VertoSetup.exe] e execute. Não precisa de Python nem de permissão de administrador.
+[Baixe o VertoSetup.exe](../../releases/latest) e execute. Não precisa de Python nem de permissão de administrador. O instalador não tem assinatura digital, então o Windows pode mostrar um aviso.
 
-Na primeira abertura, o Verto mostra como criar uma chave gratuita da DeepL. Também dá para continuar sem chave, usando o MyMemory, sem a tradução nos dois sentidos.
+Na primeira abertura, o Verto mostra como criar uma chave gratuita da DeepL. Também dá para continuar sem chave.
+
+<div align="center">
+<img src="docs/chave.png" alt="Comparação entre usar com e sem chave" width="500">
+</div>
 
 ## Privacidade
 
@@ -41,4 +57,4 @@ start .venv\Scripts\pythonw.exe verto.py
 
 ## Licenças
 
-A voz usa o [Piper](https://github.com/OHF-Voice/piper1-gpl), sob GPL-3.0. Cada voz tem a sua própria licença; confira antes de distribuir o instalador.
+A voz usa o [Piper](https://github.com/OHF-Voice/piper1-gpl), sob GPL-3.0. Cada voz tem a sua própria licença.
